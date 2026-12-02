@@ -42,6 +42,24 @@
   .seg input:checked + label { background:var(--sel); border-color:var(--sel-bd); color:var(--sel-fg); }
   .seg input:checked + label .sub { color:var(--sel-sub); }
   .seg input:focus-visible + label, .cp:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  /* 合約期間：審視日 → 簽約日 → 到期日 */
+  .term { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 12px 12px; }
+  .term h2 { margin:0 0 12px; font-size:.78rem; font-weight:600; color:var(--muted); letter-spacing:.04em; display:flex; justify-content:space-between; align-items:baseline; }
+  .term h2 b { color:var(--ink); font:700 .95rem var(--num); }
+  .trk { display:flex; align-items:flex-start; padding-top:14px; }
+  .pt { flex:none; width:80px; text-align:center; }
+  .pt i { display:block; width:13px; height:13px; border-radius:50%; margin:0 auto 8px; border:2px solid var(--muted); background:var(--panel); }
+  .pt.now i { background:var(--sel); border-color:var(--sel); box-shadow:0 0 0 4px #2a323b; }
+  .pt small { display:block; color:var(--muted); font-size:.72rem; }
+  .pt b { display:block; font:700 1.15rem/1.25 var(--num); font-variant-numeric:tabular-nums; }
+  .pt .yr { display:block; font:600 .9rem var(--num); color:var(--ink); margin-top:3px; font-variant-numeric:tabular-nums; }
+  .pt .wk { display:inline-block; margin-top:4px; padding:1px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font:700 .95rem var(--num); color:var(--ink); }
+  .pt em { display:block; font-style:normal; font-size:.68rem; color:var(--muted); margin-top:2px; }
+  .sg { flex:1; min-width:0; height:13px; position:relative; display:flex; align-items:center; justify-content:center; }
+  .sg::after { content:""; position:absolute; left:0; right:0; top:50%; height:2px; margin-top:-1px; background:#4a5563; }
+  .sg.long::after { background:var(--sel); opacity:.8; }
+  .sg u { position:absolute; left:0; right:0; bottom:calc(50% + 5px); text-align:center; text-decoration:none; font:600 .72rem var(--num); color:var(--muted); white-space:nowrap; }
+  .sg.long u { color:var(--ink); }
   /* 時間軸 */
   .tl { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 12px 8px; }
   .ev { display:grid; grid-template-columns:58px 20px 1fr; column-gap:8px; position:relative; padding-bottom:18px; }
@@ -91,20 +109,29 @@
     </div></div>
   </div>
 
+  <div class="term" id="term"></div>
   <div class="tl" id="result"></div>
   <div class="hero" id="hero"></div>
 </main>
 
 <script>
 function render(m) {
-  const hero = document.getElementById('hero'), box = document.getElementById('result');
-  if (!m) { hero.innerHTML = '<div class="err">請選擇簽約日期</div>'; box.hidden = true; return; }
-  box.hidden = false;
+  const hero = document.getElementById('hero'), box = document.getElementById('result'), term = document.getElementById('term');
+  if (!m) { hero.innerHTML = '<div class="err">請選擇簽約日期</div>'; box.hidden = true; term.hidden = true; return; }
+  box.hidden = false; term.hidden = false;
   const r1 = m.rows[0];
   const kindShort = m.kindName.replace(/（.*）/, '') + (m.kind === 'old1' ? ' 001–162' : m.kind === 'old2' ? ' 163 起' : '');
   hero.innerHTML = `<div class="top"><div><small>今日應收 · 第 1 期</small><div class="big">${money(r1.amt)}</div></div><button class="cp js-copy" type="button">複製成文字</button></div>
-    <div class="ctx">${m.n} 堂 <span>·</span> ${kindShort}${m.trial ? ` <span>·</span> 含${m.trialName.replace('費', '')}` : ''}</div>
-    <div class="meta"><div><small>合約審視日</small><b>${fmt(m.review)}</b></div><div><small>到期日 · 退費依據</small><b>${fmt(m.expiry)}</b></div></div>`;
+    <div class="ctx">${m.n} 堂 <span>·</span> ${kindShort}${m.trial ? ` <span>·</span> 含${m.trialName.replace('費', '')}` : ''}</div>`;
+  const yr = d => d.getFullYear();
+  term.innerHTML = `<h2><span>合約期間</span><b>共 ${m.days} 天</b></h2>
+    <div class="trk">
+      <div class="pt"><i></i><small>合約審視日</small><span class="yr">${yr(m.review)}</span><b>${fmtShort(m.review)}</b><span class="wk">${wd(m.review)}</span></div>
+      <div class="sg"><u>3 天</u></div>
+      <div class="pt now"><i></i><small>簽約日</small><span class="yr">${yr(m.start)}</span><b>${fmtShort(m.start)}</b><span class="wk">${wd(m.start)}</span></div>
+      <div class="sg long"><u>${m.days} 天</u></div>
+      <div class="pt"><i></i><small>合約到期日</small><span class="yr">${yr(m.expiry)}</span><b>${fmtShort(m.expiry)}</b><span class="wk">${wd(m.expiry)}</span><em>退費依據</em></div>
+    </div>`;
   let h = '';
   m.rows.forEach((r, i) => {
     h += `<div class="ev${i === 0 ? ' first' : ''}"><div class="when"><b>${fmtShort(r.date)}</b><span>${wd(r.date)}</span></div><div class="dot"><i></i></div><div class="what"><b>第 ${r.i} 期${i === 0 ? '<span class="tag">簽約日</span>' : ''}</b><span class="amt">${money(r.amt)}</span>${r.note ? `<small>${r.note}</small>` : ''}</div></div>`;
@@ -163,9 +190,9 @@ function model() {
 
 function copyTextOf(m) {
   return [
-    `簽約日：${fmt(m.start)}`, `${m.n} 堂・${m.kindName}`, `合約審視日：${fmt(m.review)}`,
+    `合約審視日：${fmt(m.review)}`, `簽約日：${fmt(m.start)}`, `合約到期日：${fmt(m.expiry)}（僅作為退費依據）`, `合約期限：${m.days} 天`,
+    `${m.n} 堂・${m.kindName}`,
     ...m.rows.map(r => `第 ${r.i} 期：${fmt(r.date)}　${money(r.amt)}${r.note ? `（${r.note}）` : ''}`),
-    `合約到期日：${fmt(m.expiry)}（僅作為退費依據）`,
     ...(m.trial ? [`課程費：${money(m.course)}`, `${m.trialName}：${money(m.trial)}`] : []),
     `總價：${money(m.total)}`
   ].join('\n');

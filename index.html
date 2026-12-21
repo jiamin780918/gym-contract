@@ -62,7 +62,7 @@
   .sg.long u { color:var(--ink); }
   /* 時間軸 */
   .tl { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 12px 8px; }
-  .ev { display:grid; grid-template-columns:58px 20px 1fr; column-gap:8px; position:relative; padding-bottom:18px; }
+  .ev { display:grid; grid-template-columns:76px 20px 1fr; column-gap:8px; position:relative; padding-bottom:18px; }
   .ev .when { text-align:right; font-family:var(--num); }
   .ev .when b { display:block; font-size:1.02rem; line-height:1.2; font-variant-numeric:tabular-nums; }
   .ev .when span { font-size:.74rem; color:var(--muted); }
@@ -100,7 +100,7 @@
       </div></div>
       <div id="wMember" hidden><span class="lbl">會員</span><div class="seg">
         <div><input type="radio" name="m" id="m0" value="0" checked><label for="m0">不加入</label></div>
-        <div><input type="radio" name="m" id="m1" value="1"><label for="m1">加入</label></div>
+        <div><input type="radio" name="m" id="m1" value="1"><label for="m1">加入<span class="sub">$3,000</span></label></div>
       </div></div>
     </div>
     <div><span class="lbl">堂數</span><div class="seg">
@@ -142,9 +142,9 @@ function render(m) {
     </div>`;
   let h = '';
   m.rows.forEach((r, i) => {
-    h += `<div class="ev${i === 0 ? ' first' : ''}"><div class="when"><b>${fmtShort(r.date)}</b><span>${wd(r.date)}</span></div><div class="dot"><i></i></div><div class="what"><b>第 ${r.i} 期${i === 0 ? '<span class="tag">簽約日</span>' : ''}</b><span class="amt">${money(r.amt)}</span>${r.note ? `<small>${r.note}</small>` : ''}</div></div>`;
+    h += `<div class="ev${i === 0 ? ' first' : ''}"><div class="when"><b>${fmtShort(r.date)}</b><span>${wd(r.date)} · ${r.date.getFullYear()}</span></div><div class="dot"><i></i></div><div class="what"><b>第 ${r.i} 期${i === 0 ? '<span class="tag">簽約日</span>' : ''}</b><span class="amt">${money(r.amt)}</span>${r.note ? `<small>${r.note}</small>` : ''}</div></div>`;
   });
-  h += `<div class="foot"><small>${m.trial ? `課程 ${money(m.course)} + 體驗 ${money(m.trial)} ＝ 總價` : '總價'}</small><b>${money(m.total)}</b></div>`;
+  h += `<div class="foot"><small>${m.trial ? `課程 ${money(m.course)} + 體驗 ${money(m.trial)} ＝ 總價` : m.memberFee ? `課程 ${money(m.course)} + 會員費 ${money(m.memberFee)} ＝ 總價` : '總價'}</small><b>${money(m.total)}</b></div>`;
   box.innerHTML = h;
 }
 </script>
@@ -188,15 +188,15 @@ function model() {
   if (!v) return null;
   const start = parseDate(v), n = checked('s'), kind = curKind();
   const trial = isPil() ? 0 : Number(checked('t'));
-  const member = isPil() && checked('m') === '1';
+  const member = isPil() && checked('m') === '1', memberFee = member ? 3000 : 0;
   const trialName = trial === 1500 ? '物理治療師體驗費' : '教練體驗費';
   const plan = PLANS[n], amts = plan[kind];
   const course = amts.reduce((a, b) => a + b, 0);
   return {
-    start, n, kind, member, kindName: KIND_NAMES[kind], trial, trialName, course, total: course + trial,
+    start, n, kind, member, memberFee, kindName: KIND_NAMES[kind], trial, trialName, course, total: course + trial + memberFee,
     review: addDays(start, -3), expiry: addDays(start, plan.days - 1), days: plan.days,
-    rows: amts.map((a, i) => ({ i: i + 1, date: addDays(start, 30 * i), amt: a + (i === 0 ? trial : 0), base: a,
-      note: i === 0 && trial ? `含${trialName} ${money(trial)}` : '' }))
+    rows: amts.map((a, i) => ({ i: i + 1, date: addDays(start, 30 * i), amt: a + (i === 0 ? trial + memberFee : 0), base: a,
+      note: i === 0 ? [trial ? `含${trialName} ${money(trial)}` : '', memberFee ? `含會員費 ${money(memberFee)}` : ''].filter(Boolean).join('、') : '' }))
   };
 }
 
@@ -206,6 +206,7 @@ function copyTextOf(m) {
     `${m.n} 堂・${m.kindName}`, ...(m.member ? ['已加入會員'] : []),
     ...m.rows.map(r => `第 ${r.i} 期：${fmt(r.date)}　${money(r.amt)}${r.note ? `（${r.note}）` : ''}`),
     ...(m.trial ? [`課程費：${money(m.course)}`, `${m.trialName}：${money(m.trial)}`] : []),
+    ...(m.memberFee ? [`課程費：${money(m.course)}`, `會員費：${money(m.memberFee)}`] : []),
     `總價：${money(m.total)}`
   ].join('\n');
 }

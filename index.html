@@ -163,8 +163,8 @@
       <div><input type="radio" name="rc" id="rcpl" value="pilates"><label for="rcpl">皮拉提斯</label></div>
     </div></div>
     <div id="rwMember" hidden><span class="lbl">會員</span><div class="seg">
-      <div><input type="radio" name="rm" id="rm0" value="0" checked><label for="rm0">未加入</label></div>
-      <div><input type="radio" name="rm" id="rm1" value="1"><label for="rm1">已加入<span class="sub">另繳 $3,000</span></label></div>
+      <div><input type="radio" name="rm" id="rm0" value="0" checked><label for="rm0">續約／未加入<span class="sub">無會員費</span></label></div>
+      <div><input type="radio" name="rm" id="rm1" value="1"><label for="rm1">首次加入<span class="sub">含會員費 $3,000</span></label></div>
     </div></div>
     <div><span class="lbl">合約價格</span><div class="seg">
       <div><input type="radio" name="rp" id="rp0" value="list" checked><label for="rp0">價目表</label></div>
@@ -207,7 +207,7 @@ function render(m) {
   if (!m) { hero.innerHTML = '<div class="err">請選擇簽約日期</div>'; box.hidden = true; term.hidden = true; return; }
   box.hidden = false; term.hidden = false;
   const r1 = m.rows[0];
-  const kindShort = (m.kind === 'pil' ? '皮拉提斯' : m.kindName.replace(/（.*）/, '')) + (m.member ? ' · 已加入會員' : '') + (m.kind === 'old1' ? ' 001–162' : m.kind === 'old2' ? ' 163 起' : '');
+  const kindShort = (m.kind.startsWith('pil') ? '皮拉提斯' : m.kindName.replace(/（.*）/, '')) + (m.member ? ' · 已加入會員' : '') + (m.kind === 'old1' ? ' 001–162' : m.kind === 'old2' ? ' 163 起' : '');
   hero.innerHTML = `<div class="top"><div><small>今日應收 · 第 1 期</small><div class="big">${money(r1.amt)}</div></div><button class="cp js-copy" type="button">複製成文字</button></div>
     <div class="ctx">${m.n} 堂 <span>·</span> ${kindShort}${m.trial ? ` <span>·</span> 含${m.trialName.replace('費', '')}` : ''}</div>`;
   const yr = d => d.getFullYear();
@@ -223,21 +223,21 @@ function render(m) {
   m.rows.forEach((r, i) => {
     h += `<div class="ev${i === 0 ? ' first' : ''}"><div class="when"><b>${fmtShort(r.date)}</b><span>${wd(r.date)} · ${r.date.getFullYear()}</span></div><div class="dot"><i></i></div><div class="what"><b>第 ${r.i} 期${i === 0 ? '<span class="tag">簽約日</span>' : ''}</b><span class="amt">${money(r.amt)}</span>${r.note ? `<small>${r.note}</small>` : ''}</div></div>`;
   });
-  h += `<div class="foot"><small>${m.trial ? `課程 ${money(m.course)} + 體驗 ${money(m.trial)} ＝ 總價` : m.memberFee ? `課程 ${money(m.course)} + 會員費 ${money(m.memberFee)} ＝ 總價` : '總價'}</small><b>${money(m.total)}</b></div>`;
+  h += `<div class="foot"><small>${m.trial ? `課程 ${money(m.course)} + 體驗 ${money(m.trial)} ＝ 總價` : m.member ? '總價（含會員費 $3,000，平均分攤）' : '總價'}</small><b>${money(m.total)}</b></div>`;
   box.innerHTML = h;
 }
 </script>
 <script>// ===== 共用邏輯（三個版本完全相同；與 standalone/index.html 的計算一致）=====
 const PLANS = {
-  10: { days: 50,  pil: [13800, 9200],                         first: [14400, 9600],                       renew: [12600, 8400],
+  10: { days: 50,  pil: [13800, 9200], pil1: [15600, 10400],                         first: [14400, 9600],                       renew: [12600, 8400],
         old1: [12600, 8400],                       old2: [12600, 8400] },
-  20: { days: 100, pil: [13200, 13200, 13200, 4400],           first: [12900, 12900, 12900, 4300],         renew: [12000, 12000, 12000, 4000],
+  20: { days: 100, pil: [13200, 13200, 13200, 4400], pil1: [14100, 14100, 14100, 4700],           first: [12900, 12900, 12900, 4300],         renew: [12000, 12000, 12000, 4000],
         old1: [11400, 11400, 11400, 3800],         old2: [12000, 12000, 12000, 4000] },
-  30: { days: 150, pil: [12000, 12000, 12000, 12000, 12000],   first: [12000, 12000, 12000, 12000, 12000], renew: [11400, 11400, 11400, 11400, 11400],
+  30: { days: 150, pil: [12000, 12000, 12000, 12000, 12000], pil1: [12600, 12600, 12600, 12600, 12600],   first: [12000, 12000, 12000, 12000, 12000], renew: [11400, 11400, 11400, 11400, 11400],
         old1: [10200, 10200, 10200, 10200, 10200], old2: [10800, 10800, 10800, 10800, 10800] },
   50: { days: 250, old1: [80000] }
 };
-const KIND_NAMES = { first: '首次加入（含會員費 $3,000）', renew: '續約', old1: '舊會員（001–162 號）', old2: '舊會員（163 號起）', pil: '皮拉提斯器械核心床課程' };
+const KIND_NAMES = { first: '首次加入（含會員費 $3,000）', renew: '續約', old1: '舊會員（001–162 號）', old2: '舊會員（163 號起）', pil: '皮拉提斯器械核心床課程', pil1: '皮拉提斯器械核心床課程' };
 const WD = ['日','一','二','三','四','五','六'];
 const $ = id => document.getElementById(id);
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -249,7 +249,7 @@ const money = n => '$' + n.toLocaleString('en-US');
 const parseDate = v => { const [y,m,d] = v.split('-').map(Number); return new Date(y, m-1, d); };
 const checked = name => document.querySelector(`input[name=${name}]:checked`).value;
 const isPil = () => checked('c') === 'pilates';
-const curKind = () => isPil() ? 'pil' : checked('k');
+const curKind = () => isPil() ? (checked('m') === '1' ? 'pil1' : 'pil') : checked('k');
 
 function updateUnitPrices() {
   const kind = curKind();
@@ -267,25 +267,24 @@ function model() {
   if (!v) return null;
   const start = parseDate(v), n = checked('s'), kind = curKind();
   const trial = isPil() ? 0 : Number(checked('t'));
-  const member = isPil() && checked('m') === '1', memberFee = member ? 3000 : 0;
+  const member = kind === 'pil1';
   const trialName = trial === 1500 ? '物理治療師體驗費' : '教練體驗費';
   const plan = PLANS[n], amts = plan[kind];
   const course = amts.reduce((a, b) => a + b, 0);
   return {
-    start, n, kind, member, memberFee, kindName: KIND_NAMES[kind], trial, trialName, course, total: course + trial + memberFee,
+    start, n, kind, member, kindName: KIND_NAMES[kind], trial, trialName, course, total: course + trial,
     review: addDays(start, -3), expiry: addDays(start, plan.days - 1), days: plan.days,
-    rows: amts.map((a, i) => ({ i: i + 1, date: addDays(start, 30 * i), amt: a + (i === 0 ? trial + memberFee : 0), base: a,
-      note: i === 0 ? [trial ? `含${trialName} ${money(trial)}` : '', memberFee ? `含會員費 ${money(memberFee)}` : ''].filter(Boolean).join('、') : '' }))
+    rows: amts.map((a, i) => ({ i: i + 1, date: addDays(start, 30 * i), amt: a + (i === 0 ? trial : 0), base: a,
+      note: i === 0 && trial ? `含${trialName} ${money(trial)}` : '' }))
   };
 }
 
 function copyTextOf(m) {
   return [
     `合約審視日：${fmt(m.review)}`, `簽約日：${fmt(m.start)}`, `合約到期日：${fmt(m.expiry)}（僅作為退費依據）`, `合約期限：${m.days} 天`,
-    `${m.n} 堂・${m.kindName}`, ...(m.member ? ['已加入會員'] : []),
+    `${m.n} 堂・${m.kindName}`, ...(m.member ? ['已加入會員（會員費 $3,000 已平均分攤在每期）'] : []),
     ...m.rows.map(r => `第 ${r.i} 期：${fmt(r.date)}　${money(r.amt)}${r.note ? `（${r.note}）` : ''}`),
     ...(m.trial ? [`課程費：${money(m.course)}`, `${m.trialName}：${money(m.trial)}`] : []),
-    ...(m.memberFee ? [`課程費：${money(m.course)}`, `會員費：${money(m.memberFee)}`] : []),
     `總價：${money(m.total)}`
   ].join('\n');
 }
@@ -321,25 +320,25 @@ function compute() {
 </script>
 <script>
 // ===== 退費試算（個人教練課程協議書第 4、5、7–12 條）=====
-const FEE_RATE = 0.2, FEE_CAP = 9000, MEMBER_FEE = 3000, PER_PERIOD = 6;
+const FEE_RATE = 0.2, FEE_CAP = 9000, PER_PERIOD = 6;
 const dayDiff = (a, b) => Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 864e5);
 const charge = x => x > 0 ? Math.min(FEE_CAP, Math.round(x * FEE_RATE)) : 0;
 
-// memberFee：皮拉提斯另外繳的會員費；一對一首次的會員費已含在 amts 裡
-function refundCalc({ start, end, reason, n, amts, memberFee, days, used, paidN }) {
-  const course = amts.reduce((a, b) => a + b, 0), avg = course / n;
-  const paidTo = k => amts.slice(0, k).reduce((a, b) => a + b, 0) + memberFee;
+// 首次加入的會員費已平均攤在 amts 裡
+function refundCalc({ start, end, reason, n, amts, days, used, paidN }) {
+  const avg = amts.reduce((a, b) => a + b, 0) / n;
+  const paidTo = k => amts.slice(0, k).reduce((a, b) => a + b, 0);
   const elapsed = dayDiff(end, start), paid = paidTo(paidN);
   const due = amts.filter((_, i) => 30 * i <= elapsed).length;
-  const r = { avg, elapsed, paid, due, backpay: 0, total: paid, keptFee: 0, consumed: used, lapsed: 0, fee: 0, penalty: 0, mode: reason };
+  const r = { avg, elapsed, paid, due, backpay: 0, total: paid, consumed: used, lapsed: 0, fee: 0, penalty: 0, mode: reason };
   if (reason === 'member' && elapsed <= 7 && used === 0) return { ...r, mode: 'full', balance: paid, refund: paid, net: paid };
   if (reason === 'member') {
-    r.total = paidTo(Math.max(paidN, due)); r.backpay = r.total - paid; r.keptFee = memberFee;
+    r.total = paidTo(Math.max(paidN, due)); r.backpay = r.total - paid;
     r.lapsed = Math.min(n, PER_PERIOD * Math.floor(elapsed / 30));
     r.consumed = Math.max(used, r.lapsed);
     if (elapsed > days - 1) { r.mode = 'expired'; r.consumed = n; }
   }
-  r.balance = r.total - r.keptFee - Math.round(r.consumed * avg);
+  r.balance = r.total - Math.round(r.consumed * avg);
   if (r.mode === 'expired') r.balance = 0;
   if (reason === 'member') r.fee = charge(r.balance);
   if (reason === 'gym') r.penalty = charge(r.balance);
@@ -359,9 +358,9 @@ const R_NAME = { member: '會員個人因素', none: '不可歸責於會員', gy
 let paidTouched = false, lastSig = '';
 
 function refundInput() {
-  const pil = checked('rc') === 'pilates', custom = checked('rp') === 'custom', kind = pil ? 'pil' : checked('rk');
-  $('rwMember').hidden = !pil; $('rwKind').hidden = pil || custom; $('rwList').hidden = custom; $('rwCustom').hidden = !custom;
-  $('rcHint').textContent = pil ? '總金額不含另外繳的會員費。' : '填合約上的總金額。';
+  const pil = checked('rc') === 'pilates', custom = checked('rp') === 'custom', kind = pil ? (checked('rm') === '1' ? 'pil1' : 'pil') : checked('rk');
+  $('rwMember').hidden = !pil || custom; $('rwKind').hidden = pil || custom; $('rwList').hidden = custom; $('rwCustom').hidden = !custom;
+  $('rcHint').textContent = '填合約總金額，有會員費就包含在內。';
   $('rw50').hidden = !PLANS[50][kind];
   if ($('rs50').checked && $('rw50').hidden) $('rs20').checked = true;
   $('rhint').textContent = R_HINT[checked('rr')];
@@ -374,20 +373,19 @@ function refundInput() {
     days = Math.min(365, n * 5); name = pil ? '皮拉提斯' : '一對一教練課';
   } else {
     n = Number(checked('rs')); amts = PLANS[n][kind]; days = PLANS[n].days;
-    name = pil ? '皮拉提斯' : KIND_NAMES[kind].replace('（含會員費 $3,000）', '');
+    name = pil ? '皮拉提斯' + (kind === 'pil1' ? '首次加入' : '') : KIND_NAMES[kind].replace('（含會員費 $3,000）', '');
   }
-  const memberFee = pil && checked('rm') === '1' ? MEMBER_FEE : 0;
-  if (!$('rstart').value) return { err: '請選擇簽約日期', amts, memberFee, n };
-  if (!$('rend').value) return { err: '請選擇終止日期', amts, memberFee, n };
+  if (!$('rstart').value) return { err: '請選擇簽約日期', amts, n };
+  if (!$('rend').value) return { err: '請選擇終止日期', amts, n };
   const start = parseDate($('rstart').value), end = parseDate($('rend').value);
-  if (end < start) return { err: '終止日期不能早於簽約日期', amts, memberFee, n };
-  return { start, end, reason: checked('rr'), n, amts, memberFee, days, name };
+  if (end < start) return { err: '終止日期不能早於簽約日期', amts, n };
+  return { start, end, reason: checked('rr'), n, amts, days, name };
 }
 
 function fillPaid(x) {
   const sel = $('rpaid');
   if (!x.amts) { sel.innerHTML = ''; return; }
-  const sig = x.amts.join() + '|' + x.memberFee;
+  const sig = x.amts.join();
   if (sig !== lastSig) { paidTouched = false; lastSig = sig; }
   const keep = Number(sel.value) || 1, due = x.start ? x.amts.filter((_, i) => 30 * i <= dayDiff(x.end, x.start)).length : 1;
   
@@ -402,7 +400,6 @@ function refundLines(x, r) {
   if (r.mode === 'full') { L.push(['7 日內且未上課，全額退還', '第 9 條', money(r.refund)]); return L; }
   if (r.backpay) L.push(['先補繳到期未繳的期數', `應繳到第 ${r.due} 期`, '+' + money(r.backpay)]);
   if (r.mode === 'expired') { L.push(['合約期限已屆滿', '剩餘堂數不退費，但可繼續上完（第 5、9 條）', money(0)]); return L; }
-  if (r.keptFee) L.push(['會員費不退', '另外繳的皮拉提斯會員費', cut(r.keptFee)]);
   const why = r.consumed > x.used ? `滿 ${Math.floor(r.elapsed / 30) * 30} 天，${r.lapsed} 堂到期；實際上了 ${x.used} 堂` : '依實際上課堂數';
   L.push([`扣除 ${r.consumed} 堂 × ${avg}`, why + (x.reason === 'member' ? '（第 9 條）' : ''), cut(Math.round(r.consumed * r.avg))]);
   if (r.balance < 0) { L.push(['上課堂數超過已繳堂數', '會員需補足', '−' + money(-r.balance), 1]); return L; }
@@ -430,7 +427,7 @@ function computeRefund() {
     ${r.net > 0 ? `<div class="ctx"><span>最晚退款日</span> ${fmt(deadline)} <span>· 15 個工作日，未計國定假日</span></div>` : ''}`;
   wireCopy([
     '合約退費試算', `簽約日：${fmt(x.start)}`, `終止日：${fmt(x.end)}`, `終止原因：${R_NAME[x.reason]}`,
-    `${x.n} 堂・${x.name}${x.memberFee ? '・已加入會員' : ''}，已上 ${x.used} 堂`,
+    `${x.n} 堂・${x.name}，已上 ${x.used} 堂`,
     ...lines.map(l => `${l[0]}：${l[2]}${l[1] ? `（${l[1].replace(/（(.*)）/, '，$1')}）` : ''}`),
     `${title}${r.backpay ? '（補繳與退費相抵後）' : ''}：${money(Math.abs(r.net))}`,
     ...(r.net > 0 ? [`最晚退款日：${fmt(deadline)}（15 個工作日，未計國定假日）`] : []),

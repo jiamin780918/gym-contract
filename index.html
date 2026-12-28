@@ -85,11 +85,20 @@
   .tabs label { font-size:1rem; }
   .hint { margin:6px 2px 0; font-size:.8rem; color:var(--muted); }
   .panel select, .panel input[type=number] { width:100%; min-width:0; min-height:44px; font:600 1rem var(--num); padding:9px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
-  .step { display:grid; grid-template-columns:44px 1fr 44px; gap:6px; }
-  .step button { min-height:44px; font:700 1.2rem var(--num); border:1px solid var(--line); border-radius:10px; background:var(--panel2); color:var(--ink); cursor:pointer; touch-action:manipulation; }
-  .step input[type=number] { text-align:center; padding:9px 2px; -moz-appearance:textfield; appearance:textfield; }
-  .step input::-webkit-inner-spin-button { display:none; }
-  .step button:focus-visible, .panel select:focus-visible, .panel input:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  .panel select:focus-visible, .panel input:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  /* 上課日期：每期一張月曆，點日期記一堂 */
+  .per { border:1px solid var(--line); border-radius:10px; background:var(--bg); margin-top:6px; }
+  .per summary { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:48px; padding:6px 12px; cursor:pointer; list-style:none; }
+  .per summary::-webkit-details-marker { display:none; }
+  .per summary small { display:block; color:var(--muted); font-size:.8rem; }
+  .per summary b { font-size:.95rem; }
+  .per summary > b { flex:none; font-family:var(--num); }
+  .per summary:focus-visible, .cal button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; padding:0 8px 10px; }
+  .cal span { text-align:center; font-size:.75rem; color:var(--muted); padding:2px 0; }
+  .cal button { min-width:0; min-height:42px; padding:0; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--ink); font:600 .9rem/1.15 var(--num); cursor:pointer; touch-action:manipulation; }
+  .cal button small { display:block; font-size:.68rem; font-weight:600; }
+  .cal button.on { background:var(--sel); border-color:var(--sel-bd); color:var(--sel-fg); }
   .calc { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:4px 14px; }
   .rw { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
   .rw:last-child { border-bottom:0; }
@@ -156,7 +165,6 @@
     <div><span class="lbl">終止原因</span><div class="seg">
       <div><input type="radio" name="rr" id="rr1" value="member" checked><label for="rr1">會員個人</label></div>
       <div><input type="radio" name="rr" id="rr2" value="none"><label for="rr2">非會員責任</label></div>
-      <div><input type="radio" name="rr" id="rr3" value="gym"><label for="rr3">場館責任</label></div>
     </div><p class="hint" id="rhint"></p></div>
     <div><span class="lbl">課程</span><div class="seg">
       <div><input type="radio" name="rc" id="rcpt" value="pt" checked><label for="rcpt">一對一教練課</label></div>
@@ -186,14 +194,11 @@
       <div><label class="lbl" for="rcn">合約堂數</label><input type="number" id="rcn" inputmode="numeric" min="1" step="1"></div>
       <div><label class="lbl" for="rct">合約總金額</label><input type="number" id="rct" inputmode="numeric" min="1" step="1"></div>
     </div><p class="hint" id="rcHint"></p></div>
-    <div class="grid2">
-      <div><label class="lbl" for="rused">已上堂數</label><div class="step">
-        <button type="button" id="rdec" aria-label="減少一堂">−</button>
-        <input type="number" id="rused" inputmode="numeric" min="0" step="1" value="0">
-        <button type="button" id="rinc" aria-label="增加一堂">+</button></div></div>
-      <div><label class="lbl" for="rpaid">已繳期數</label><select id="rpaid"></select></div>
-    </div>
-    <p class="hint" style="margin-top:-6px">未在 3 小時前通知的缺課，也算已上一堂。</p>
+    <div><label class="lbl" for="rpaid">已繳期數</label><select id="rpaid"></select></div>
+    <div id="rwDays"><span class="lbl">上課日期</span>
+      <p class="hint" id="rdHint" style="margin-top:0"></p>
+      <div id="rdays"></div>
+      <p class="hint">點一下記 1 堂，同一天上 2 堂就再點一下，第三下取消。未在 3 小時前通知的缺課，也算上了一堂。</p></div>
   </div>
   <div class="calc" id="rcalc"></div>
   <div class="hero" id="rhero"></div>
@@ -325,24 +330,26 @@ const dayDiff = (a, b) => Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.
 const charge = x => x > 0 ? Math.min(FEE_CAP, Math.round(x * FEE_RATE)) : 0;
 
 // 首次加入的會員費已平均攤在 amts 裡
-function refundCalc({ start, end, reason, n, amts, days, used, paidN }) {
+function refundCalc({ start, end, reason, n, amts, days, past, cur, paidN }) {
+  // past＝當期開始前上的堂數，cur＝終止當期上的堂數
+  const used = past + cur;
   const avg = amts.reduce((a, b) => a + b, 0) / n;
   const paidTo = k => amts.slice(0, k).reduce((a, b) => a + b, 0);
   const elapsed = dayDiff(end, start), paid = paidTo(paidN);
   const due = amts.filter((_, i) => 30 * i <= elapsed).length;
-  const r = { avg, elapsed, paid, due, backpay: 0, total: paid, consumed: used, lapsed: 0, fee: 0, penalty: 0, mode: reason };
+  const r = { avg, elapsed, paid, due, backpay: 0, total: paid, consumed: used, prior: past, lapsed: 0, fee: 0, mode: reason };
   if (reason === 'member' && elapsed <= 7 && used === 0) return { ...r, mode: 'full', balance: paid, refund: paid, net: paid };
   if (reason === 'member') {
     r.total = paidTo(Math.max(paidN, due)); r.backpay = r.total - paid;
     r.lapsed = Math.min(n, PER_PERIOD * Math.floor(elapsed / 30));
-    r.consumed = Math.max(used, r.lapsed);
+    r.prior = Math.max(past, r.lapsed);          // 已過的期別：沒上滿 6 堂也算到期
+    r.consumed = Math.min(n, r.prior + cur);     // 終止當期：只扣實際上課
     if (elapsed > days - 1) { r.mode = 'expired'; r.consumed = n; }
   }
   r.balance = r.total - Math.round(r.consumed * avg);
   if (r.mode === 'expired') r.balance = 0;
   if (reason === 'member') r.fee = charge(r.balance);
-  if (reason === 'gym') r.penalty = charge(r.balance);
-  r.refund = r.balance - r.fee + r.penalty;     // 負數＝上課堂數超過已繳堂數
+  r.refund = r.balance - r.fee;     // 負數＝上課堂數超過已繳堂數
   r.net = r.refund - r.backpay;
   return r;
 }
@@ -351,10 +358,9 @@ function addWorkdays(d, n) { while (n > 0) { d = addDays(d, 1); if (d.getDay() %
 
 const R_HINT = {
   member: '個人因素提前終止。扣 20% 手續費，最多 $9,000；到期沒上的堂數不退。',
-  none: '教練無法履約、場館搬遷、天災、傷病停權滿 6 個月等。不扣手續費。',
-  gym: 'WELLGYM 無法繼續提供服務。不扣手續費，另付會員違約金。'
+  none: '教練無法履約、場館無法繼續服務或搬遷、天災、傷病停權滿 6 個月等。不扣手續費。'
 };
-const R_NAME = { member: '會員個人因素', none: '不可歸責於會員', gym: '可歸責於 WELLGYM' };
+const R_NAME = { member: '會員個人因素', none: '非會員責任' };
 let paidTouched = false, lastSig = '';
 
 function refundInput() {
@@ -378,6 +384,7 @@ function refundInput() {
   if (!$('rstart').value) return { err: '請選擇簽約日期', amts, n };
   if (!$('rend').value) return { err: '請選擇終止日期', amts, n };
   const start = parseDate($('rstart').value), end = parseDate($('rend').value);
+  if (dayDiff(end, start) > 730) return { err: '請確認日期，間隔超過兩年', amts, n };
   if (end < start) return { err: '終止日期不能早於簽約日期', amts, n };
   return { start, end, reason: checked('rr'), n, amts, days, name };
 }
@@ -400,23 +407,56 @@ function refundLines(x, r) {
   if (r.mode === 'full') { L.push(['7 日內且未上課，全額退還', '第 9 條', money(r.refund)]); return L; }
   if (r.backpay) L.push(['先補繳到期未繳的期數', `應繳到第 ${r.due} 期`, '+' + money(r.backpay)]);
   if (r.mode === 'expired') { L.push(['合約期限已屆滿', '剩餘堂數不退費，但可繼續上完（第 5、9 條）', money(0)]); return L; }
-  const why = r.consumed > x.used ? `滿 ${Math.floor(r.elapsed / 30) * 30} 天，${r.lapsed} 堂到期；實際上了 ${x.used} 堂` : '依實際上課堂數';
-  L.push([`扣除 ${r.consumed} 堂 × ${avg}`, why + (x.reason === 'member' ? '（第 9 條）' : ''), cut(Math.round(r.consumed * r.avg))]);
+  const k = Math.floor(r.elapsed / 30), all = Math.round(r.consumed * r.avg);
+  if (x.reason === 'member' && k) {
+    const cur = r.consumed - r.prior, first = Math.round(r.prior * r.avg);
+    L.push([`扣除${k > 1 ? `第 1–${k} 期` : '第 1 期'} ${r.prior} 堂 × ${avg}`, x.past < r.prior ? '已過的期別，沒上的堂數不退（第 9 條）' : '依實際上課堂數', cut(first)]);
+    L.push([`扣除終止當期 ${cur} 堂 × ${avg}`, '依實際上課日期', cut(all - first)]);
+  } else L.push([`扣除 ${r.consumed} 堂 × ${avg}`, '依實際上課日期', cut(all)]);
   if (r.balance < 0) { L.push(['上課堂數超過已繳堂數', '會員需補足', '−' + money(-r.balance), 1]); return L; }
   L.push(['應退餘額', '', money(r.balance), 1]);
   if (x.reason === 'member') L.push(['手續費 20%', r.fee === FEE_CAP ? '已達上限 $9,000（第 9 條）' : '上限 $9,000（第 9 條）', cut(r.fee)]);
   if (x.reason === 'none') L.push(['手續費', '不收取（第 7、8、10 條）', money(0)]);
-  if (x.reason === 'gym') L.push(['WELLGYM 付違約金 20%', '上限 $9,000（第 12 條）', '+' + money(r.penalty)]);
   L.push(['退費金額', '', money(r.refund), 1]);
   return L;
+}
+
+// 上課日期：picks 記每天幾堂，依簽約日每 30 天分一期
+const picks = {}, opened = {};
+const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+
+function countDays(x) {
+  x.k = Math.floor(dayDiff(x.end, x.start) / 30); x.per = Array(x.k + 1).fill(0);
+  for (const key in picks) {
+    const i = dayDiff(parseDate(key), x.start);
+    if (i >= 0 && dayDiff(x.end, parseDate(key)) >= 0) x.per[Math.floor(i / 30)] += picks[key];
+  }
+  x.cur = x.per[x.k]; x.past = x.per.slice(0, x.k).reduce((a, b) => a + b, 0); x.used = x.past + x.cur;
+}
+
+function renderDays(x) {
+  const member = x.reason === 'member', md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+  $('rdHint').textContent = !member ? '每一期都要點，依實際上課堂數扣除。'
+    : x.k ? `只要點終止當期的上課日期。第 ${x.k > 1 ? `1–${x.k}` : 1} 期已過，至少扣 ${Math.min(x.n, PER_PERIOD * x.k)} 堂；總共上超過才需要補點。` : '點選簽約後的上課日期。';
+  $('rdays').innerHTML = x.per.map((c, i) => {
+    const from = addDays(x.start, 30 * i), last = i === x.k, to = last ? x.end : addDays(from, 29);
+    let cells = '日一二三四五六'.split('').map(w => `<span>${w}</span>`).join('') + '<i></i>'.repeat(from.getDay());
+    for (let d = from, j = 0; d <= to; d = addDays(d, 1), j++) {
+      const q = picks[iso(d)] || 0;
+      cells += `<button type="button" data-d="${iso(d)}" class="${q ? 'on' : ''}" aria-label="${fmt(d)}，${q} 堂">${j === 0 || d.getDate() === 1 ? md(d) : d.getDate()}${q > 1 ? `<small>${q} 堂</small>` : ''}</button>`;
+    }
+    const open = i in opened ? opened[i] : last || !member;
+    return `<details class="per" data-i="${i}"${open ? ' open' : ''}><summary><div><b>第 ${i + 1} 期${last ? '（終止當期）' : ''}</b><small>${md(from)}–${md(to)}</small></div><b>${member && !last && !c ? '已過期' : `上了 ${c} 堂`}</b></summary><div class="cal">${cells}</div></details>`;
+  }).reverse().join('');
 }
 
 function computeRefund() {
   const x = refundInput(), box = $('rcalc'), hero = $('rhero');
   fillPaid(x);
-  if (x.n) { const u = Math.floor(Number($('rused').value)) || 0; x.used = Math.max(0, Math.min(x.n, u)); if ($('rused').value !== '' && String(x.used) !== $('rused').value) $('rused').value = x.used; }
+  $('rwDays').hidden = !!x.err;
   if (x.err) { box.hidden = true; hero.innerHTML = `<div class="err">${x.err}</div>`; return; }
   x.paidN = Number($('rpaid').value);
+  countDays(x); renderDays(x);
   const r = refundCalc(x), lines = refundLines(x, r), pay = r.net < 0;
   const title = pay ? '會員還需支付' : '退給會員', deadline = addWorkdays(x.end, 15);
   box.hidden = false;
@@ -427,7 +467,8 @@ function computeRefund() {
     ${r.net > 0 ? `<div class="ctx"><span>最晚退款日</span> ${fmt(deadline)} <span>· 15 個工作日，未計國定假日</span></div>` : ''}`;
   wireCopy([
     '合約退費試算', `簽約日：${fmt(x.start)}`, `終止日：${fmt(x.end)}`, `終止原因：${R_NAME[x.reason]}`,
-    `${x.n} 堂・${x.name}，已上 ${x.used} 堂`,
+    `${x.n} 堂・${x.name}，已繳 ${x.paidN} 期`,
+    ...(x.used ? [`上課日期（${x.used} 堂）：${Object.keys(picks).filter(k => picks[k] && k >= iso(x.start) && k <= iso(x.end)).sort().map(k => { const d = parseDate(k); return `${d.getMonth() + 1}/${d.getDate()}${picks[k] > 1 ? `（${picks[k]} 堂）` : ''}`; }).join('、')}`] : ['已點選的上課日期：無']),
     ...lines.map(l => `${l[0]}：${l[2]}${l[1] ? `（${l[1].replace(/（(.*)）/, '，$1')}）` : ''}`),
     `${title}${r.backpay ? '（補繳與退費相抵後）' : ''}：${money(Math.abs(r.net))}`,
     ...(r.net > 0 ? [`最晚退款日：${fmt(deadline)}（15 個工作日，未計國定假日）`] : []),
@@ -437,8 +478,14 @@ function computeRefund() {
 
 (function initRefund() {
   $('rend').value = $('date').value;
-  const step = d => { $('rused').value = (Number($('rused').value) || 0) + d; computeRefund(); };
-  $('rdec').onclick = () => step(-1); $('rinc').onclick = () => step(1);
+  $('rdays').addEventListener('click', e => {
+    const b = e.target.closest('button'), sm = e.target.closest('summary');
+    if (sm) { const d = sm.parentNode; opened[d.dataset.i] = !d.open; return; }
+    if (!b) return;
+    const key = b.dataset.d; picks[key] = ((picks[key] || 0) + 1) % 3; computeRefund();
+    const n = document.querySelector(`#rdays button[data-d="${key}"]`); if (n) n.focus({ preventScroll: true });
+  });
+  ['rstart', 'rend', 'rr1', 'rr2'].forEach(i => $(i).addEventListener('change', () => { for (const k in opened) delete opened[k]; }));
   $('rpaid').addEventListener('change', () => { paidTouched = true; });
   document.querySelectorAll('#refView input, #refView select').forEach(e => { e.addEventListener('change', computeRefund); if (e.type === 'number') e.addEventListener('input', computeRefund); });
   document.querySelectorAll('input[name=v]').forEach(e => e.addEventListener('change', () => {

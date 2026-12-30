@@ -46,6 +46,14 @@
   .term { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 12px 12px; }
   .term h2 { margin:0 0 12px; font-size:.78rem; font-weight:600; color:var(--muted); letter-spacing:.04em; display:flex; justify-content:space-between; align-items:baseline; }
   .term h2 b { color:var(--ink); font:700 .95rem var(--num); }
+  .last { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; padding:10px 2px 0; border-top:1px solid var(--line); }
+  .last small { display:block; color:var(--muted); font-size:.8rem; }
+  .last b { flex:none; font:700 1.15rem var(--num); font-variant-numeric:tabular-nums; }
+  .split { border-top:1px solid var(--line); padding:12px 2px 0; }
+  .split div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding-bottom:8px; }
+  .split b { font:700 1.1rem var(--num); font-variant-numeric:tabular-nums; }
+  .split small { color:var(--muted); font-size:.8rem; }
+  .split + .foot { border-top:0; padding-top:2px; }
   .trk { display:flex; align-items:flex-start; padding-top:14px; }
   .pt { flex:none; width:80px; text-align:center; }
   .pt i { display:block; width:13px; height:13px; border-radius:50%; margin:0 auto 8px; border:2px solid var(--muted); background:var(--panel); }
@@ -223,11 +231,13 @@ function render(m) {
       <div class="pt now"><i></i><small>簽約日</small><span class="yr">${yr(m.start)}</span><b>${fmtShort(m.start)}</b><span class="wk">${wd(m.start)}</span></div>
       <div class="sg long"><u>${m.days} 天</u></div>
       <div class="pt"><i></i><small>合約到期日</small><span class="yr">${yr(m.expiry)}</span><b>${fmtShort(m.expiry)}</b><span class="wk">${wd(m.expiry)}</span><em>退費依據</em></div>
-    </div>`;
+    </div>
+    <div class="last"><div>最後使用期限<small>到期日後 ${GRACE} 天</small></div><b>${fmt(m.last)}</b></div>`;
   let h = '';
   m.rows.forEach((r, i) => {
     h += `<div class="ev${i === 0 ? ' first' : ''}"><div class="when"><b>${fmtShort(r.date)}</b><span>${wd(r.date)} · ${r.date.getFullYear()}</span></div><div class="dot"><i></i></div><div class="what"><b>第 ${r.i} 期${i === 0 ? '<span class="tag">簽約日</span>' : ''}</b><span class="amt">${money(r.amt)}</span>${r.note ? `<small>${r.note}</small>` : ''}</div></div>`;
   });
+  if (m.tail) h += `<div class="split"><div><span>頭期 <small>第 1 期${m.trial ? '，含體驗費' : ''}</small></span><b>${money(r1.amt)}</b></div><div><span>尾款 <small>${tailName(m)}</small></span><b>${money(m.tail)}</b></div></div>`;
   h += `<div class="foot"><small>${m.trial ? `課程 ${money(m.course)} + 體驗 ${money(m.trial)} ＝ 總價` : m.member ? '總價（含會員費 $3,000，平均分攤）' : '總價'}</small><b>${money(m.total)}</b></div>`;
   box.innerHTML = h;
 }
@@ -243,6 +253,8 @@ const PLANS = {
   50: { days: 250, old1: [80000] }
 };
 const KIND_NAMES = { first: '首次加入（含會員費 $3,000）', renew: '續約', old1: '舊會員（001–162 號）', old2: '舊會員（163 號起）', pil: '皮拉提斯器械核心床課程', pil1: '皮拉提斯器械核心床課程' };
+const GRACE = 365;   // 到期後還能把剩餘堂數上完的天數
+const tailName = m => m.rows.length > 2 ? `第 2–${m.rows.length} 期` : '第 2 期';
 const WD = ['日','一','二','三','四','五','六'];
 const $ = id => document.getElementById(id);
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -278,7 +290,8 @@ function model() {
   const course = amts.reduce((a, b) => a + b, 0);
   return {
     start, n, kind, member, kindName: KIND_NAMES[kind], trial, trialName, course, total: course + trial,
-    review: addDays(start, -3), expiry: addDays(start, plan.days - 1), days: plan.days,
+    review: addDays(start, -3), expiry: addDays(start, plan.days - 1), last: addDays(start, plan.days - 1 + GRACE), days: plan.days,
+    tail: course - amts[0],
     rows: amts.map((a, i) => ({ i: i + 1, date: addDays(start, 30 * i), amt: a + (i === 0 ? trial : 0), base: a,
       note: i === 0 && trial ? `含${trialName} ${money(trial)}` : '' }))
   };
@@ -286,10 +299,11 @@ function model() {
 
 function copyTextOf(m) {
   return [
-    `合約審視日：${fmt(m.review)}`, `簽約日：${fmt(m.start)}`, `合約到期日：${fmt(m.expiry)}（僅作為退費依據）`, `合約期限：${m.days} 天`,
+    `合約審視日：${fmt(m.review)}`, `簽約日：${fmt(m.start)}`, `合約到期日：${fmt(m.expiry)}（僅作為退費依據）`, `合約期限：${m.days} 天`, `最後使用期限：${fmt(m.last)}`,
     `${m.n} 堂・${m.kindName}`, ...(m.member ? ['已加入會員（會員費 $3,000 已平均分攤在每期）'] : []),
     ...m.rows.map(r => `第 ${r.i} 期：${fmt(r.date)}　${money(r.amt)}${r.note ? `（${r.note}）` : ''}`),
     ...(m.trial ? [`課程費：${money(m.course)}`, `${m.trialName}：${money(m.trial)}`] : []),
+    ...(m.tail ? [`頭期（第 1 期）：${money(m.rows[0].amt)}`, `尾款（${tailName(m)}）：${money(m.tail)}`] : []),
     `總價：${money(m.total)}`
   ].join('\n');
 }
@@ -406,7 +420,11 @@ function refundLines(x, r) {
   L.push(['已繳金額', '', money(r.paid)]);
   if (r.mode === 'full') { L.push(['7 日內且未上課，全額退還', '第 9 條', money(r.refund)]); return L; }
   if (r.backpay) L.push(['先補繳到期未繳的期數', `應繳到第 ${r.due} 期`, '+' + money(r.backpay)]);
-  if (r.mode === 'expired') { L.push(['合約期限已屆滿', '剩餘堂數不退費，但可繼續上完（第 5、9 條）', money(0)]); return L; }
+  if (r.mode === 'expired') {
+    const last = addDays(x.start, x.days - 1 + GRACE);
+    L.push(x.end > last ? ['已超過最後使用期限', `${fmt(last)}，剩餘堂數不退費`, money(0)] : ['合約期限已屆滿', `剩餘堂數不退費（第 9 條），最晚可上到 ${fmt(last)}`, money(0)]);
+    return L;
+  }
   const k = Math.floor(r.elapsed / 30), all = Math.round(r.consumed * r.avg);
   if (x.reason === 'member' && k) {
     const cur = r.consumed - r.prior, first = Math.round(r.prior * r.avg);
@@ -447,7 +465,7 @@ function renderDays(x) {
     }
     const open = i in opened ? opened[i] : last || !member;
     return `<details class="per" data-i="${i}"${open ? ' open' : ''}><summary><div><b>第 ${i + 1} 期${last ? '（終止當期）' : ''}</b><small>${md(from)}–${md(to)}</small></div><b>${member && !last && !c ? '已過期' : `上了 ${c} 堂`}</b></summary><div class="cal">${cells}</div></details>`;
-  }).reverse().join('');
+  }).join('');
 }
 
 function computeRefund() {

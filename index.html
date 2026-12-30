@@ -46,16 +46,13 @@
   .term { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 12px 12px; }
   .term h2 { margin:0 0 12px; font-size:.78rem; font-weight:600; color:var(--muted); letter-spacing:.04em; display:flex; justify-content:space-between; align-items:baseline; }
   .term h2 b { color:var(--ink); font:700 .95rem var(--num); }
-  .last { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; padding:10px 2px 0; border-top:1px solid var(--line); }
-  .last small { display:block; color:var(--muted); font-size:.8rem; }
-  .last b { flex:none; font:700 1.15rem var(--num); font-variant-numeric:tabular-nums; }
   .split { border-top:1px solid var(--line); padding:12px 2px 0; }
   .split div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding-bottom:8px; }
   .split b { font:700 1.1rem var(--num); font-variant-numeric:tabular-nums; }
   .split small { color:var(--muted); font-size:.8rem; }
   .split + .foot { border-top:0; padding-top:2px; }
-  .trk { display:flex; align-items:flex-start; padding-top:14px; }
-  .pt { flex:none; width:80px; text-align:center; }
+  .trk { display:grid; grid-template-columns:repeat(4,1fr); padding-top:16px; }
+  .pt { position:relative; min-width:0; text-align:center; }
   .pt i { display:block; width:13px; height:13px; border-radius:50%; margin:0 auto 8px; border:2px solid var(--muted); background:var(--panel); }
   .pt.now i { background:var(--sel); border-color:var(--sel); box-shadow:0 0 0 4px #2a323b; }
   .pt small { display:block; color:var(--muted); font-size:.72rem; }
@@ -63,11 +60,12 @@
   .pt .yr { display:block; font:600 .9rem var(--num); color:var(--ink); margin-top:3px; font-variant-numeric:tabular-nums; }
   .pt .wk { display:inline-block; margin-top:4px; padding:1px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font:700 .95rem var(--num); color:var(--ink); }
   .pt em { display:block; font-style:normal; font-size:.68rem; color:var(--muted); margin-top:2px; }
-  .sg { flex:1; min-width:0; height:13px; position:relative; display:flex; align-items:center; justify-content:center; }
-  .sg::after { content:""; position:absolute; left:0; right:0; top:50%; height:2px; margin-top:-1px; background:#4a5563; }
-  .sg.long::after { background:var(--sel); opacity:.8; }
-  .sg u { position:absolute; left:0; right:0; bottom:calc(50% + 5px); text-align:center; text-decoration:none; font:600 .72rem var(--num); color:var(--muted); white-space:nowrap; }
-  .sg.long u { color:var(--ink); }
+  .pt i { position:relative; z-index:1; }
+  .pt[data-gap]::before { content:""; position:absolute; right:calc(50% + 13px); width:calc(100% - 26px); top:5.5px; height:2px; background:#4a5563; }
+  .pt[data-gap]::after { content:attr(data-gap); position:absolute; right:50%; width:100%; top:-15px; text-align:center; font:600 .72rem/1.2 var(--num); color:var(--muted); white-space:nowrap; }
+  .pt.main::before { background:var(--sel); opacity:.8; }
+  .pt.main::after { color:var(--ink); }
+  @media (max-width:350px) { .pt small { font-size:.64rem; letter-spacing:-.02em; } .pt .wk { padding:1px 7px; } }
   /* 時間軸 */
   .tl { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 12px 8px; }
   .ev { display:grid; grid-template-columns:76px 20px 1fr; column-gap:8px; position:relative; padding-bottom:18px; }
@@ -225,14 +223,10 @@ function render(m) {
     <div class="ctx">${m.n} 堂 <span>·</span> ${kindShort}${m.trial ? ` <span>·</span> 含${m.trialName.replace('費', '')}` : ''}</div>`;
   const yr = d => d.getFullYear();
   term.innerHTML = `<h2><span>合約期間</span><b>共 ${m.days} 天</b></h2>
-    <div class="trk">
-      <div class="pt"><i></i><small>合約審視日</small><span class="yr">${yr(m.review)}</span><b>${fmtShort(m.review)}</b><span class="wk">${wd(m.review)}</span></div>
-      <div class="sg"><u>3 天</u></div>
-      <div class="pt now"><i></i><small>簽約日</small><span class="yr">${yr(m.start)}</span><b>${fmtShort(m.start)}</b><span class="wk">${wd(m.start)}</span></div>
-      <div class="sg long"><u>${m.days} 天</u></div>
-      <div class="pt"><i></i><small>合約到期日</small><span class="yr">${yr(m.expiry)}</span><b>${fmtShort(m.expiry)}</b><span class="wk">${wd(m.expiry)}</span><em>退費依據</em></div>
-    </div>
-    <div class="last"><div>最後使用期限<small>到期日後 ${GRACE} 天</small></div><b>${fmt(m.last)}</b></div>`;
+    <div class="trk">${[
+      ['合約審視日', m.review], ['簽約日', m.start, '3 天', 'now'],
+      ['合約到期日', m.expiry, `${m.days} 天`, 'main', '退費依據'], ['最後使用期限', m.last, `${GRACE} 天`]
+    ].map(([name, d, gap, cls, tip]) => `<div class="pt ${cls || ''}"${gap ? ` data-gap="${gap}"` : ''}><i></i><small>${name}</small><span class="yr">${yr(d)}</span><b>${fmtShort(d)}</b><span class="wk">${wd(d)}</span>${tip ? `<em>${tip}</em>` : ''}</div>`).join('')}</div>`;
   let h = '';
   m.rows.forEach((r, i) => {
     h += `<div class="ev${i === 0 ? ' first' : ''}"><div class="when"><b>${fmtShort(r.date)}</b><span>${wd(r.date)} · ${r.date.getFullYear()}</span></div><div class="dot"><i></i></div><div class="what"><b>第 ${r.i} 期${i === 0 ? '<span class="tag">簽約日</span>' : ''}</b><span class="amt">${money(r.amt)}</span>${r.note ? `<small>${r.note}</small>` : ''}</div></div>`;

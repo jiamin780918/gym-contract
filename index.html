@@ -218,7 +218,7 @@
     <div id="rwDays"><span class="lbl">上課日期</span>
       <p class="hint" id="rdHint" style="margin-top:0"></p>
       <div id="rdays"></div>
-      <p class="hint">點一下記 1 堂，同一天上 2 堂就再點一下，第三下取消。未在 3 小時前通知的缺課，也算上了一堂。</p></div>
+      <p class="hint">點一下記 1 堂，同一天上 2 堂就再點一下，第三下取消。</p></div>
   </div>
   <div class="grp">退費算式</div>
   <div class="calc" id="rcalc"></div>
@@ -359,13 +359,15 @@ function refundCalc({ start, end, reason, n, amts, days, past, cur, paidN }) {
   const paidTo = k => amts.slice(0, k).reduce((a, b) => a + b, 0);
   const elapsed = dayDiff(end, start), paid = paidTo(paidN);
   const due = amts.filter((_, i) => 30 * i <= elapsed).length;
-  const r = { avg, elapsed, paid, due, backpay: 0, total: paid, consumed: used, prior: past, lapsed: 0, fee: 0, mode: reason };
+  const r = { avg, elapsed, paid, due, backpay: 0, total: paid, consumed: used, prior: past, lapsed: 0, makeup: 0, fee: 0, mode: reason };
   if (reason === 'member' && elapsed <= 7 && used === 0) return { ...r, mode: 'full', balance: paid, refund: paid, net: paid };
   if (reason === 'member') {
     r.total = paidTo(Math.max(paidN, due)); r.backpay = r.total - paid;
     r.lapsed = Math.min(n, PER_PERIOD * Math.floor(elapsed / 30));
     r.prior = Math.max(past, r.lapsed);          // 已過的期別：沒上滿 6 堂也算到期
-    r.consumed = Math.min(n, r.prior + cur);     // 終止當期：只扣實際上課
+    // 合約第 4 條：當期堂數用完後，多上的先抵前幾期沒上的課（那些已算到期，不重複扣）
+    r.makeup = Math.min(r.prior - past, Math.max(0, cur - Math.min(PER_PERIOD, n - r.lapsed)));
+    r.consumed = Math.min(n, r.prior + cur - r.makeup);     // 終止當期：只扣實際上課
     if (elapsed > days - 1) { r.mode = 'expired'; r.consumed = n; }
   }
   r.balance = r.total - Math.round(r.consumed * avg);
@@ -437,7 +439,7 @@ function refundLines(x, r) {
   if (x.reason === 'member' && k) {
     const cur = r.consumed - r.prior, first = Math.round(r.prior * r.avg);
     L.push([`扣除${k > 1 ? `第 1–${k} 期` : '第 1 期'} ${r.prior} 堂 × ${avg}`, x.past < r.prior ? '已過的期別，沒上的堂數不退（第 9 條）' : '依實際上課堂數', cut(first)]);
-    L.push([`扣除終止當期 ${cur} 堂 × ${avg}`, '依實際上課日期', cut(all - first)]);
+    L.push([`扣除終止當期 ${cur} 堂 × ${avg}`, r.makeup ? `上了 ${x.cur} 堂，其中 ${r.makeup} 堂是補前幾期沒上的課，不重複扣（第 4 條）。請確認前幾期的上課日期都點了` : '依實際上課日期', cut(all - first)]);
   } else L.push([`扣除 ${r.consumed} 堂 × ${avg}`, '依實際上課日期', cut(all)]);
   if (r.balance < 0) { L.push(['上課堂數超過已繳堂數', '會員需補足', '−' + money(-r.balance), 1]); return L; }
   L.push(['應退餘額', '', money(r.balance), 1]);
@@ -463,7 +465,7 @@ function countDays(x) {
 function renderDays(x) {
   const member = x.reason === 'member', md = d => `${d.getMonth() + 1}/${d.getDate()}`;
   $('rdHint').textContent = !member ? '每一期都要點，依實際上課堂數扣除。'
-    : x.k ? `只要點終止當期的上課日期。第 ${x.k > 1 ? `1–${x.k}` : 1} 期已過，至少扣 ${Math.min(x.n, PER_PERIOD * x.k)} 堂；總共上超過才需要補點。` : '點選簽約後的上課日期。';
+    : x.k ? `只要點終止當期的上課日期。第 ${x.k > 1 ? `1–${x.k}` : 1} 期已過，至少扣 ${Math.min(x.n, PER_PERIOD * x.k)} 堂；當期上超過 ${PER_PERIOD} 堂時，前幾期也要點。` : '點選簽約後的上課日期。';
   $('rdays').innerHTML = x.per.map((c, i) => {
     const from = addDays(x.start, 30 * i), last = i === x.k, to = last ? x.end : addDays(from, 29);
     let cells = '日一二三四五六'.split('').map(w => `<span>${w}</span>`).join('') + '<i></i>'.repeat(from.getDay());
